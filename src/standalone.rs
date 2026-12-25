@@ -16,14 +16,24 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
+//! Support for standalone client implementations.
+
 use constellation_channels::resolve::cache::NSNameCachesCtx;
 use constellation_channels::resolve::cache::ThreadedNSNameCaches;
 
+/// A context for standalone implementations.
+///
+/// This implements [`NSNameCachesCtx`].
 pub struct StandaloneCtx {
     caches: ThreadedNSNameCaches
 }
 
 impl StandaloneCtx {
+    /// Create a `StandaloneCtx` from its components.
+    ///
+    /// # Parameters
+    ///
+    /// - `caches`: The [`ThreadedNSNameCaches`] to use.
     #[inline]
     pub fn new(caches: ThreadedNSNameCaches) -> StandaloneCtx {
         StandaloneCtx { caches: caches }

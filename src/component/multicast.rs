@@ -16,6 +16,25 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
+//! Standard implementations of client components over
+//! [`MulticastLargeObjBus`]es.
+//!
+//! This module provides two standard implementations of an embeddable
+//! client component:
+//!
+//! - [`MulticastClientComponent`]: A client component that communicates over a
+//!   [`MulticastLargeObjBus`] using
+//!   [`XactBatch`](constellation_component_common::xact::XactBatch)es
+//!
+//! - [`HashMulticastClientComponent`]: A client component that communicates
+//!   over a [`MulticastLargeObjBus`] using
+//!   [`XactHashBatch`](constellation_component_common::xact::XactHashBatch)es
+//!
+//! This module also provides type traits and standard implementations
+//! thereof needed to instantiate these client components.  Users will
+//! generally need to provide an implementation of
+//! [`MulticastClientSession`].
+
 use std::fmt::Debug;
 use std::fmt::Display;
 use std::fmt::Formatter;
@@ -49,9 +68,13 @@ use crate::config::MulticastClientConfig;
 use crate::session::ClientSessionCleanup;
 use crate::session::MulticastClientSession;
 
+/// Type trait for clients that communicate with peers using a
+/// [`MulticastLargeObjBus`] using
+/// [`XactBatch`](constellation_component_common::xact::XactBatch)es.
 pub trait MulticastClientComponentTypes<Types>
 where
     Types: ClientComponentTypes {
+    /// Type of session principals.
     type SessionPrin: Clone
         + Debug
         + Display
@@ -61,39 +84,71 @@ where
         + Sync
         + for<'a> Deserialize<'a>
         + Serialize;
+    /// Type of configuration objects for ID generators.
     type IDsConfig: Default + for<'a> Deserialize<'a> + Serialize;
+    /// Type of errors that can occur creating ID generators.
     type IDsCreateError: Debug + Display;
+    /// Type of configuration objects for name resolvers.
     type ResolverConfig: Clone
         + Default
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of configuration objects for epoch ID generators.
     type EpochsConfig: Clone
         + Default
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of configuration objects for session authenticators.
     type SessionAuthConfig: Clone + for<'a> Deserialize<'a> + Serialize + Send;
+    /// Type of configuration objects for application-level message
+    /// authenticators.
     type MsgAuthConfig: Clone + for<'a> Deserialize<'a> + Serialize + Send;
+    /// Type of configuration objects for large-object protocol
+    /// message authenticators.
     type LargeObjMsgAuthConfig: Clone
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of
+    /// [`DatagramXfrm`](constellation_common::net::DatagramXfrm)s for
+    /// Unix sockets.
     type UnixConfig: Clone
         + Default
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of
+    /// [`DatagramXfrm`](constellation_common::net::DatagramXfrm)s for
+    /// UDP sockets.
     type UDPConfig: Clone + Default + for<'a> Deserialize<'a> + Serialize + Send;
+    /// Type of errors that can occur creating application-layer
+    /// message authenticators.
     type MsgAuthCreateError: Debug + Display;
+    /// Type of message outboxes.
     type Msgs: 'static + Send;
+    /// Type of message receivers.
     type Recv: 'static + AuthNMsgRecv<Types::MsgPrin, Types::AuthNMsg> + Send;
+    /// Type of contexts.
     type Ctx: 'static + NSNameCachesCtx + Send;
+    /// Type of parameters for
+    /// [`Session`](MulticastClientComponentTypes::Session)s.
     type SessionParam;
+    /// Type of configuration objects for
+    /// [`Session`](MulticastClientComponentTypes::Session)s.
     type SessionConfig: for<'a> Deserialize<'a> + Serialize;
+    /// Type of cleanup objects for
+    /// [`Session`](MulticastClientComponentTypes::Session)s.
     type SessionCleanup: ClientSessionCleanup;
+    /// Type of errors that can occur creating
+    /// [`Session`](MulticastClientComponentTypes::Session)s.
     type SessionCreateError: Debug + Display;
+    /// Type of errors that can occur starting
+    /// [`Session`](MulticastClientComponentTypes::Session)s.
     type SessionStartError: Debug + Display;
+    /// Type of session objects that implement the application-level
+    /// functionality.
     type Session: MulticastClientSession<
             Self::SessionPrin,
             Self::Recv,
@@ -104,6 +159,7 @@ where
             CreateError = Self::SessionCreateError,
             StartError = Self::SessionStartError
         >;
+    /// Type trait for the multicast bus used to communicate with peers.
     type BusTypes: MulticastLargeObjBusTypes<
             Self::Ctx,
             SessionPrin = Self::SessionPrin,
@@ -178,9 +234,13 @@ where
         > + Send;
 }
 
+/// Type trait for clients that communicate with peers using a
+/// [`MulticastLargeObjBus`] using
+/// [`XactHashBatch`](constellation_component_common::xact::XactHashBatch)es.
 pub trait HashMulticastClientComponentTypes<Types>
 where
     Types: HashClientComponentTypes {
+    /// Type of session principals.
     type SessionPrin: Clone
         + Debug
         + Display
@@ -190,39 +250,71 @@ where
         + Sync
         + for<'a> Deserialize<'a>
         + Serialize;
+    /// Type of configuration objects for ID generators.
     type IDsConfig: Default + for<'a> Deserialize<'a> + Serialize;
+    /// Type of errors that can occur creating ID generators.
     type IDsCreateError: Debug + Display;
+    /// Type of configuration objects for name resolvers.
     type ResolverConfig: Clone
         + Default
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of configuration objects for epoch ID generators.
     type EpochsConfig: Clone
         + Default
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of configuration objects for session authenticators.
     type SessionAuthConfig: Clone + for<'a> Deserialize<'a> + Serialize + Send;
+    /// Type of configuration objects for application-level message
+    /// authenticators.
     type MsgAuthConfig: Clone + for<'a> Deserialize<'a> + Serialize + Send;
+    /// Type of configuration objects for large-object protocol
+    /// message authenticators.
     type LargeObjMsgAuthConfig: Clone
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of
+    /// [`DatagramXfrm`](constellation_common::net::DatagramXfrm)s for
+    /// Unix sockets.
     type UnixConfig: Clone
         + Default
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of
+    /// [`DatagramXfrm`](constellation_common::net::DatagramXfrm)s for
+    /// UDP sockets.
     type UDPConfig: Clone + Default + for<'a> Deserialize<'a> + Serialize + Send;
+    /// Type of errors that can occur creating application-layer
+    /// message authenticators.
     type MsgAuthCreateError: Debug + Display;
+    /// Type of message outboxes.
     type Msgs: 'static + Send;
+    /// Type of message receivers.
     type Recv: 'static + AuthNMsgRecv<Types::MsgPrin, Types::AuthNMsg> + Send;
+    /// Type of contexts.
     type Ctx: 'static + NSNameCachesCtx + Send;
+    /// Type of parameters for
+    /// [`Session`](MulticastClientComponentTypes::Session)s.
     type SessionParam;
+    /// Type of configuration objects for
+    /// [`Session`](MulticastClientComponentTypes::Session)s.
     type SessionConfig: for<'a> Deserialize<'a> + Serialize;
+    /// Type of cleanup objects for
+    /// [`Session`](MulticastClientComponentTypes::Session)s.
     type SessionCleanup: ClientSessionCleanup;
+    /// Type of errors that can occur creating
+    /// [`Session`](MulticastClientComponentTypes::Session)s.
     type SessionCreateError: Debug + Display;
+    /// Type of errors that can occur starting
+    /// [`Session`](MulticastClientComponentTypes::Session)s.
     type SessionStartError: Debug + Display;
+    /// Type of session objects that implement the application-level
+    /// functionality.
     type Session: MulticastClientSession<
             Self::SessionPrin,
             Self::Recv,
@@ -233,6 +325,7 @@ where
             CreateError = Self::SessionCreateError,
             StartError = Self::SessionStartError
         >;
+    /// Type trait for the multicast bus used to communicate with peers.
     type BusTypes: MulticastLargeObjBusTypes<
             Self::Ctx,
             SessionPrin = Self::SessionPrin,
@@ -307,6 +400,7 @@ where
         > + Send;
 }
 
+/// Standard implementation of [`MulticastClientComponentTypes`].
 pub struct SimpleMulticastClientComponentTypes<
     ClientTypes,
     BusTypes,
@@ -320,6 +414,7 @@ pub struct SimpleMulticastClientComponentTypes<
     ctx: PhantomData<Ctx>
 }
 
+/// Standard implementation of [`HashMulticastClientComponentTypes`].
 pub struct SimpleHashMulticastClientComponentTypes<
     ClientTypes,
     BusTypes,
@@ -333,6 +428,9 @@ pub struct SimpleHashMulticastClientComponentTypes<
     ctx: PhantomData<Ctx>
 }
 
+/// Standard embeddable component that communicates with peers using a
+/// [`MulticastLargeObjBus`] using
+/// [`XactBatch`](constellation_component_common::xact::XactBatch)es.
 pub struct MulticastClientComponent<ClientTypes, Types>
 where
     ClientTypes: 'static + ClientComponentTypes,
@@ -343,6 +441,9 @@ where
     notify: Notify
 }
 
+/// Standard embeddable component that communicates with peers using a
+/// [`MulticastLargeObjBus`] using
+/// [`XactHashBatch`](constellation_component_common::xact::XactHashBatch)es.
 pub struct HashMulticastClientComponent<ClientTypes, Types>
 where
     ClientTypes: 'static + HashClientComponentTypes,
@@ -353,6 +454,7 @@ where
     notify: Notify
 }
 
+/// Cleanup object for [`MulticastClientComponent`].
 pub struct MulticastClientComponentCleanup<ClientTypes, Types>
 where
     ClientTypes: ClientComponentTypes,
@@ -361,6 +463,7 @@ where
     session: Types::SessionCleanup
 }
 
+/// Cleanup object for [`HashMulticastClientComponent`].
 pub struct HashMulticastClientComponentCleanup<ClientTypes, Types>
 where
     ClientTypes: HashClientComponentTypes,
@@ -369,18 +472,37 @@ where
     session: Types::SessionCleanup
 }
 
+/// Creation parameters for [`MulticastClientComponent`] or
+/// [`HashMulticastClientComponent`].
 pub struct MulticastClientParam<Ctx, Param> {
     session_param: Param,
     ctx: Ctx
 }
 
+/// Errors that can occur starting a [`MulticastClientComponent`] or
+/// [`HashMulticastClientComponent`].
 #[derive(Debug)]
 pub enum MulticastClientComponentRunError<Session, Multicast, Start> {
-    Session { err: Session },
-    Multicast { err: Multicast },
-    Start { err: Start },
-    IO { err: Error },
-    SkippedIdx
+    /// Error occurred creating the session.
+    Session {
+        /// The error that occurred creating the session.
+        err: Session
+    },
+    /// Error occurred creating the multicast bus.
+    Multicast {
+        /// The error that occurred creating the multicast bus.
+        err: Multicast
+    },
+    /// Error occurred starting the session.
+    Start {
+        /// The error that occurred starting the session.
+        err: Start
+    },
+    /// A low-level I/O error occurred.
+    IO {
+        /// The low-level I/O error that occurred.
+        err: Error
+    }
 }
 
 impl<ClientTypes, BusTypes, Session, Ctx>
@@ -495,6 +617,13 @@ where
 }
 
 impl<Ctx, Param> MulticastClientParam<Ctx, Param> {
+    /// Create a `MulticastClientParam` from its components.
+    ///
+    /// # Parameters
+    ///
+    /// - `session_param`: The application-level parameter.
+    ///
+    /// - `ctx`: The context.
     #[inline]
     pub fn new(
         session_param: Param,
@@ -629,6 +758,18 @@ where
     Types::BusTypes: 'static,
     ClientTypes: ClientComponentTypes
 {
+    /// Create a `MulticastClientComponent` from its configuration.
+    ///
+    /// # Parameters
+    ///
+    /// - `config`: The configuration object.
+    ///
+    /// - `param`: The creation parameter.
+    ///
+    /// # Return Value
+    ///
+    /// Returns the new `MulticastClientComponent`, and the [`Notify`]
+    /// for available messages.
     pub fn create(
         config: MulticastClientConfig<
             Types::SessionPrin,
@@ -666,6 +807,11 @@ where
         ))
     }
 
+    /// Start this `MulticastClientComponent`.
+    ///
+    /// # Parameters
+    ///
+    /// - `shutdown`: The [`ShutdownFlag`] used to signal shutdown.
     pub fn start(
         self,
         shutdown: ShutdownFlag
@@ -761,6 +907,18 @@ where
     Types::BusTypes: 'static,
     ClientTypes: HashClientComponentTypes
 {
+    /// Create a `HashMulticastClientComponent` from its configuration.
+    ///
+    /// # Parameters
+    ///
+    /// - `config`: The configuration object.
+    ///
+    /// - `param`: The creation parameter.
+    ///
+    /// # Return Value
+    ///
+    /// Returns the new `HashMulticastClientComponent`, and the [`Notify`]
+    /// for available messages.
     pub fn create(
         config: MulticastClientConfig<
             Types::SessionPrin,
@@ -798,6 +956,11 @@ where
         ))
     }
 
+    /// Start this `HashMulticastClientComponent`.
+    ///
+    /// # Parameters
+    ///
+    /// - `shutdown`: The [`ShutdownFlag`] used to signal shutdown.
     pub fn start(
         self,
         shutdown: ShutdownFlag
@@ -892,6 +1055,7 @@ where
     Types: 'static + MulticastClientComponentTypes<ClientTypes>,
     ClientTypes: 'static + ClientComponentTypes
 {
+    /// Join the underlying threads.
     pub fn cleanup(self) {
         let MulticastClientComponentCleanup { multicast, session } = self;
 
@@ -905,6 +1069,7 @@ where
     Types: 'static + HashMulticastClientComponentTypes<ClientTypes>,
     ClientTypes: 'static + HashClientComponentTypes
 {
+    /// Join the underlying threads.
     pub fn cleanup(self) {
         let HashMulticastClientComponentCleanup { multicast, session } = self;
 
@@ -930,9 +1095,6 @@ where
             MulticastClientComponentRunError::Start { err } => err.fmt(f),
             MulticastClientComponentRunError::IO { err } => {
                 write!(f, "{}", err)
-            }
-            MulticastClientComponentRunError::SkippedIdx => {
-                write!(f, "stream parties skipped an index")
             }
         }
     }

@@ -16,6 +16,14 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
+//! Configuration objects.
+//!
+//! This module provides configuration objects for creating various
+//! types in this crate.  Configuration objects support
+//! serialization/deserialization through [`serde`], and are designed
+//! specifically to be serialized and deserialized as YAML using
+//! `yaml_serde`.
+
 use constellation_channels::config::ThreadedNSNameCachesConfig;
 use constellation_common::retry::Retry;
 use constellation_component_common::config::MulticastLargeObjBusConfig;
@@ -24,6 +32,16 @@ use constellation_component_common::config::XactBatchCodecConfig;
 use serde::Deserialize;
 use serde::Serialize;
 
+/// Top-level configuration object for a standalone one-shot client.
+///
+/// # YAML Format
+///
+/// The YAML format has the following fields:
+///
+/// - `name-caches`: The name cache configuration.
+///
+/// Additionally, the YAML format incorporates fields from a
+/// [`MulticastClientConfig`] giving the client configuration.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename = "one-shot-client")]
 #[serde(rename_all = "kebab-case")]
@@ -80,6 +98,16 @@ pub struct OneShotClientConfig<
     >
 }
 
+/// Configuration object for a one-shot multicast session.
+///
+/// # YAML Format
+///
+/// The YAML format has the following fields:
+///
+/// - `resubmit`: The [`Retry`] configuration for resubmitting requests.
+///
+/// Additionally, the YAML format incorporates fields from the
+/// application configuration type `App`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename = "one-shot")]
 #[serde(rename_all = "kebab-case")]
@@ -90,6 +118,16 @@ pub struct OneShotConfig<App> {
     resubmit: Retry
 }
 
+/// Top-level configuration object for a standalone processor client.
+///
+/// # YAML Format
+///
+/// The YAML format has the following fields:
+///
+/// - `name-caches`: The name cache configuration.
+///
+/// Additionally, the YAML format incorporates fields from a
+/// [`UnicastClientConfig`] giving the client configuration.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename = "processor-client")]
 #[serde(rename_all = "kebab-case")]
@@ -144,6 +182,16 @@ pub struct ProcessorClientConfig<
     >
 }
 
+/// Configuration object for a processor multicast session.
+///
+/// # YAML Format
+///
+/// The YAML format has the following fields:
+///
+/// - `resubmit`: The [`Retry`] configuration for resubmitting requests.
+///
+/// Additionally, the YAML format incorporates fields from the
+/// application configuration type `Proc`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename = "processor")]
 #[serde(rename_all = "kebab-case")]
@@ -154,6 +202,14 @@ pub struct ProcessorConfig<Proc> {
     resubmit: Retry
 }
 
+/// Configuration object for multicast client.
+///
+/// # YAML Format
+///
+/// The YAML format incorporates fields from a
+/// [`MulticastLargeObjBusConfig`] describing the multicast bus used
+/// to communicate with peers, and the `Session` configuration used to
+/// describe the application-level sessions.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename = "multicast-client")]
 #[serde(rename_all = "kebab-case")]
@@ -205,6 +261,14 @@ pub struct MulticastClientConfig<
     session: Session
 }
 
+/// Configuration object for unicast client.
+///
+/// # YAML Format
+///
+/// The YAML format incorporates fields from a
+/// [`UnicastLargeObjBusConfig`] describing the unicast bus used to
+/// communicate with peers, and the `Session` configuration used to
+/// describe the application-level sessions.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename = "unicast-client")]
 #[serde(rename_all = "kebab-case")]
@@ -301,6 +365,14 @@ where
     Epochs: Default,
     Resolver: Default
 {
+    /// Create a `UnicastClientConfig` from its components.
+    ///
+    /// # Parameters
+    ///
+    /// - `unicast`: A [`UnicastLargeObjBusConfig`] for the bus for
+    ///   communicating with peers.
+    ///
+    /// - `session`: A `Session` configuration for application-level sessions.
     #[inline]
     pub fn new(
         unicast: UnicastLargeObjBusConfig<
@@ -324,6 +396,7 @@ where
         }
     }
 
+    /// Get the bus configuration for communicating with peers.
     #[inline]
     pub fn unicast(
         &self
@@ -343,11 +416,22 @@ where
         &self.unicast
     }
 
+    /// Get the application-level `Session` configuration.
     #[inline]
     pub fn session(&self) -> &Session {
         &self.session
     }
 
+    /// Decompose this `UnicastClientConfig` into its components.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A [`UnicastLargeObjBusConfig`] for the bus for communicating with
+    ///    peers.
+    ///
+    /// 1. A `Session` configuration for application-level sessions.
     #[inline]
     pub fn take(
         self
@@ -420,6 +504,14 @@ where
     Epochs: Default,
     Resolver: Default
 {
+    /// Create a `MulticastClientConfig` from its components.
+    ///
+    /// # Parameters
+    ///
+    /// - `unicast`: A [`MulticastLargeObjBusConfig`] for the bus for
+    ///   communicating with peers.
+    ///
+    /// - `session`: A `Session` configuration for application-level sessions.
     #[inline]
     pub fn new(
         multicast: MulticastLargeObjBusConfig<
@@ -444,6 +536,7 @@ where
         }
     }
 
+    /// Get the bus configuration for communicating with peers.
     #[inline]
     pub fn multicast(
         &self
@@ -464,6 +557,16 @@ where
         &self.multicast
     }
 
+    /// Decompose this `MulticastClientConfig` into its components.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A [`MulticastLargeObjBusConfig`] for the bus for communicating with
+    ///    peers.
+    ///
+    /// 1. A `Session` configuration for application-level sessions.
     #[inline]
     pub fn take(
         self
@@ -537,6 +640,13 @@ where
     Epochs: Default,
     Resolver: Default
 {
+    /// Create a `OneShotClientConfig` from its components.
+    ///
+    /// # Parameters
+    ///
+    /// - `name_caches`: The name cache configuration.
+    ///
+    /// - `client`: A [`MulticastClientConfig`] giving the client configuration.
     #[inline]
     pub fn new(
         name_caches: ThreadedNSNameCachesConfig,
@@ -565,6 +675,15 @@ where
         }
     }
 
+    /// Deconstruct the `OneShotClientConfig` into its components.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. The name cache configuration.
+    ///
+    /// 1. A [`MulticastClientConfig`] giving the client configuration.
     #[inline]
     pub fn take(
         self
@@ -594,6 +713,13 @@ where
 }
 
 impl<App> OneShotConfig<App> {
+    /// Create a `OneShotConfig` from its components.
+    ///
+    /// # Parameter
+    ///
+    /// - `app`: The application-level configuration.
+    ///
+    /// - `resubmit`: The [`Retry`] configuration for resubmitting requests.
     #[inline]
     pub fn new(
         app: App,
@@ -605,6 +731,15 @@ impl<App> OneShotConfig<App> {
         }
     }
 
+    /// Decompose this `OneShotConfig` into its components.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. The application-level configuration.
+    ///
+    /// 1. The [`Retry`] configuration for resubmitting requests.
     #[inline]
     pub fn take(self) -> (App, Retry) {
         (self.app, self.resubmit)
@@ -658,6 +793,13 @@ where
     Epochs: Default,
     Resolver: Default
 {
+    /// Create a `ProcessorClientConfig` from its components.
+    ///
+    /// # Parameters
+    ///
+    /// - `name_caches`: The name cache configuration.
+    ///
+    /// - `client`: A [`UnicastClientConfig`] giving the client configuration.
     #[inline]
     pub fn new(
         name_caches: ThreadedNSNameCachesConfig,
@@ -685,6 +827,15 @@ where
         }
     }
 
+    /// Deconstruct the `ProcessorClientConfig` into its components.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. The name cache configuration.
+    ///
+    /// 1. A [`UnicastClientConfig`] giving the client configuration.
     #[inline]
     pub fn take(
         self
@@ -713,6 +864,13 @@ where
 }
 
 impl<Proc> ProcessorConfig<Proc> {
+    /// Create a `ProcessorConfig` from its components.
+    ///
+    /// # Parameter
+    ///
+    /// - `proc`: The application-level configuration.
+    ///
+    /// - `resubmit`: The [`Retry`] configuration for resubmitting requests.
     #[inline]
     pub fn new(
         proc: Proc,
@@ -724,6 +882,15 @@ impl<Proc> ProcessorConfig<Proc> {
         }
     }
 
+    /// Decompose this `ProcessorConfig` into its components.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. The application-level configuration.
+    ///
+    /// 1. The [`Retry`] configuration for resubmitting requests.
     #[inline]
     pub fn take(self) -> (Proc, Retry) {
         (self.proc, self.resubmit)

@@ -16,6 +16,29 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
+//! Abstraction for clients that perform a single transaction, then exit.
+//!
+//! This module provides the [`OneShot`] trait and standard
+//! implementations, making it easier to implement clients that
+//! perform a single transaction.  This is useful for implementing a
+//! "command-line" type utility that interacts with a Constellation
+//! peer.
+//!
+//! The implementation uses a multicast bus to contact a set of peers,
+//! submit a request, and then wait on the result.
+//!
+//! # Standard Implementation
+//!
+//! Most users will implement [`OneShot`], then use
+//! [`OneShotSession`], which implements [`MulticastClientSession`].
+//!
+//! ## Standalone Implementation
+//!
+//! If the `standalone` option is provided, then [`StandaloneOneShot`]
+//! is generated, making it easy to implement a standalone
+//! command-line utility for implementations of the [`OneShot`]
+//! trait.
+
 use std::fmt::Debug;
 use std::fmt::Display;
 use std::fmt::Error;
@@ -90,31 +113,66 @@ use crate::session::MulticastClientSession;
 #[cfg(feature = "standalone")]
 use crate::standalone::StandaloneCtx;
 
+/// Trait for client sessions that perform a single transaction, then
+/// wait for the result.
 pub trait OneShot<RoundID, Req, Eff, Seal>: Create
 where
     RoundID: Clone + From<u128> + Into<u128> {
+    #[cfg(feature = "standalone")]
+    /// The name of the transaction.
     const NAME: &str;
+    /// The location of configuration files.
     #[cfg(feature = "standalone")]
     const CONFIG_FILES: &[&str];
 
+    /// Type of runtime parameters.
     type Param;
+    #[cfg(feature = "standalone")]
+    /// Type of errors that can occur getting command-line arguments.
     type GetArgError: Debug + Display;
+    /// Type of errors that can occur creating seals.
     type CreateSealError: Debug + Display;
 
+    /// Generate the message components for the transaction.
+    ///
+    /// # Parameters
+    ///
+    /// - `param`: The runtime parameter.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. The transaction class UUID.
+    ///
+    /// 1. The transaction class version.
+    ///
+    /// 1. The transaction class instance number.
+    ///
+    /// 1. The request.
+    ///
+    /// 1. The effect constraints.
     fn get_msg(
         &self,
         param: Self::Param
     ) -> (Uuid, Version, u64, Req, XactEffects<RoundID, Eff>);
 
+    /// Generate the seal for the message.
+    ///
+    /// # Parameters
+    ///
+    /// - `req`: The message for which to generate the seal.
     fn create_seal(
         &self,
         req: &XactUncommittedReq<RoundID, Req, Eff>
     ) -> Result<Seal, Self::CreateSealError>;
 
     #[cfg(feature = "standalone")]
+    /// Harvest the parameter from command-line arguments.
     fn get_arg(args: ArgMatches) -> Result<Self::Param, Self::GetArgError>;
 
     #[cfg(feature = "standalone")]
+    /// Add command-line arguments.
     fn cmdargs(cmd: Command) -> Command {
         cmd
     }
@@ -128,6 +186,8 @@ where
     when: Instant
 }
 
+/// Standard implementation of [`MulticastClientSession`] from an
+/// instance of [`OneShot`].
 pub struct OneShotSession<Types, App>
 where
     Types: ClientComponentTypes,
@@ -136,7 +196,7 @@ where
     os: PhantomData<App>
 }
 
-pub struct OneShotState<Types>
+struct OneShotState<Types>
 where
     Types: ClientComponentTypes {
     msg: Mutex<
@@ -153,6 +213,7 @@ where
     resubmit: Retry
 }
 
+/// Message outbox for [`OneShotSession`].
 #[derive(Clone)]
 pub struct OneShotSessionMsgs<Types>
 where
@@ -160,6 +221,7 @@ where
     state: Arc<OneShotState<Types>>
 }
 
+/// Message receiver for [`OneShotSession`].
 #[derive(Clone)]
 pub struct OneShotSessionRecv<Types>
 where
@@ -167,18 +229,37 @@ where
     state: Arc<OneShotState<Types>>
 }
 
+/// Cleanup object for [`OneShotSession`].
+///
+/// This does not cointain any information, and does no cleanup.
 pub struct OneShotSessionCleanup;
 
+/// Errors that can occur creating a [`OneShotSession`]
 #[derive(Debug)]
 pub enum OneShotCreateError<Create, Seal> {
-    Create { err: Create },
-    Seal { err: Seal }
+    /// Error occurred creating the session.
+    Create {
+        /// The error that occurred creating the session.
+        err: Create
+    },
+    /// Error occurred creating the seal.
+    Seal {
+        /// The error that occurred creating the seal.
+        err: Seal
+    }
 }
 
+/// Error occurred running the session.
 #[derive(Debug)]
 pub enum OneShotRunError<Inner> {
-    Inner { err: Inner },
+    /// Error occurred in the session.
+    Inner {
+        /// The error that occurred in the session.
+        err: Inner
+    },
+    /// Mutex was poisoned.
     MutexPoison,
+    /// Error occurred shutting down.
     Shutdown
 }
 
@@ -486,17 +567,24 @@ where
 }
 
 #[cfg(feature = "standalone")]
+/// Cleanup object for [`StandaloneOneShot`]
 pub struct StandaloneOneShotCreateCleanup {
     shutdown: ShutdownFlag,
     caches_join: JoinHandle<()>
 }
 
 #[cfg(feature = "standalone")]
+/// Create error cleanup object for [`StandaloneOneShot`]
 pub struct StandaloneOneShotCreateErrorCleanup {
     caches: Option<StandaloneOneShotCreateCleanup>
 }
 
 #[cfg(feature = "standalone")]
+/// Standalone implementation of [`OneShotSession`].
+///
+/// This implements [`Standalone`] and [`StandaloneApp`], permitting
+/// any implementation of the [`OneShot`] trait to be easily turned
+/// into a standalone command-line application.
 pub struct StandaloneOneShot<ClientTypes, Types, App>
 where
     ClientTypes: 'static + ClientComponentTypes,
@@ -512,6 +600,11 @@ where
 }
 
 #[cfg(feature = "standalone")]
+/// Type alias for [`StandaloneOneShot`] that uses
+/// [`SimpleMulticastClientComponentTypes`].
+///
+/// This further simplifies implementations of command-line wrappers
+/// for [`OneShot`] instances.
 pub type SimpleStandaloneOneShot<ClientTypes, BusTypes, App> =
     StandaloneOneShot<
         ClientTypes,

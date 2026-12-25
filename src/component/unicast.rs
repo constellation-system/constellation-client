@@ -16,6 +16,25 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
+//! Standard implementations of client components over
+//! [`UnicastLargeObjBus`]es.
+//!
+//! This module provides two standard implementations of an embeddable
+//! client component:
+//!
+//! - [`UnicastClientComponent`]: A client component that communicates over a
+//!   [`UnicastLargeObjBus`] using
+//!   [`XactBatch`](constellation_component_common::xact::XactBatch)es
+//!
+//! - [`HashUnicastClientComponent`]: A client component that communicates over
+//!   a [`UnicastLargeObjBus`] using
+//!   [`XactHashBatch`](constellation_component_common::xact::XactHashBatch)es
+//!
+//! It also provides type traits and standard implementations thereof
+//! needed to instantiate these client components.  Users will
+//! generally need to provide an implementation of
+//! [`UnicastClientSession`].
+
 use std::fmt::Debug;
 use std::fmt::Display;
 use std::fmt::Formatter;
@@ -47,42 +66,77 @@ use crate::config::UnicastClientConfig;
 use crate::session::ClientSessionCleanup;
 use crate::session::UnicastClientSession;
 
+/// Type trait for clients that communicate with peers using a
+/// [`UnicastLargeObjBus`] using
+/// [`XactBatch`](constellation_component_common::xact::XactBatch)es.
 pub trait UnicastClientComponentTypes<Types>
 where
     Types: ClientComponentTypes {
+    /// Type of configuration objects for ID generators.
     type IDsConfig: Default + for<'a> Deserialize<'a> + Serialize;
+    /// Type of errors that can occur creating ID generators.
     type IDsCreateError: Debug + Display;
+    /// Type of configuration objects for name resolvers.
     type ResolverConfig: Clone
         + Default
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of configuration objects for epoch ID generators.
     type EpochsConfig: Clone
         + Default
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of configuration objects for session authenticators.
     type SessionAuthConfig: Clone + for<'a> Deserialize<'a> + Serialize + Send;
+    /// Type of configuration objects for application-level message
+    /// authenticators.
     type MsgAuthConfig: Clone + for<'a> Deserialize<'a> + Serialize + Send;
+    /// Type of configuration objects for large-object protocol
+    /// message authenticators.
     type LargeObjMsgAuthConfig: Clone
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of
+    /// [`DatagramXfrm`](constellation_common::net::DatagramXfrm)s for
+    /// Unix sockets.
     type UnixConfig: Clone
         + Default
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of
+    /// [`DatagramXfrm`](constellation_common::net::DatagramXfrm)s for
+    /// UDP sockets.
     type UDPConfig: Clone + Default + for<'a> Deserialize<'a> + Serialize + Send;
+    /// Type of errors that can occur creating application-layer
+    /// message authenticators.
     type MsgAuthCreateError: Debug + Display;
+    /// Type of message outboxes.
     type Msgs: 'static + Send;
+    /// Type of message receivers.
     type Recv: 'static + AuthNMsgRecv<Types::MsgPrin, Types::AuthNMsg> + Send;
+    /// Type of contexts.
     type Ctx: 'static + NSNameCachesCtx + Send;
+    /// Type of parameters for
+    /// [`Session`](UnicastClientComponentTypes::Session)s.
     type SessionParam;
+    /// Type of configuration objects for
+    /// [`Session`](UnicastClientComponentTypes::Session)s.
     type SessionConfig: for<'a> Deserialize<'a> + Serialize;
+    /// Type of cleanup objects for
+    /// [`Session`](UnicastClientComponentTypes::Session)s.
     type SessionCleanup: ClientSessionCleanup;
+    /// Type of errors that can occur creating
+    /// [`Session`](UnicastClientComponentTypes::Session)s.
     type SessionCreateError: Debug + Display;
+    /// Type of errors that can occur starting
+    /// [`Session`](UnicastClientComponentTypes::Session)s.
     type SessionStartError: Debug + Display;
+    /// Type of session objects that implement the application-level
+    /// functionality.
     type Session: UnicastClientSession<
             Self::Recv,
             Self::Msgs,
@@ -92,6 +146,7 @@ where
             CreateError = Self::SessionCreateError,
             StartError = Self::SessionStartError
         >;
+    /// Type trait for the unicast bus used to communicate with peers.
     type BusTypes: UnicastLargeObjBusTypes<
             Self::Ctx,
             MsgPrin = Types::MsgPrin,
@@ -167,42 +222,77 @@ where
         > + Send;
 }
 
+/// Type trait for clients that communicate with peers using a
+/// [`UnicastLargeObjBus`] using
+/// [`XactHashBatch`](constellation_component_common::xact::XactHashBatch)es.
 pub trait HashUnicastClientComponentTypes<Types>
 where
     Types: HashClientComponentTypes {
+    /// Type of configuration objects for ID generators.
     type IDsConfig: Default + for<'a> Deserialize<'a> + Serialize;
+    /// Type of errors that can occur creating ID generators.
     type IDsCreateError: Debug + Display;
+    /// Type of configuration objects for name resolvers.
     type ResolverConfig: Clone
         + Default
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of configuration objects for epoch ID generators.
     type EpochsConfig: Clone
         + Default
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of configuration objects for session authenticators.
     type SessionAuthConfig: Clone + for<'a> Deserialize<'a> + Serialize + Send;
+    /// Type of configuration objects for application-level message
+    /// authenticators.
     type MsgAuthConfig: Clone + for<'a> Deserialize<'a> + Serialize + Send;
+    /// Type of configuration objects for large-object protocol
+    /// message authenticators.
     type LargeObjMsgAuthConfig: Clone
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of
+    /// [`DatagramXfrm`](constellation_common::net::DatagramXfrm)s for
+    /// Unix sockets.
     type UnixConfig: Clone
         + Default
         + for<'a> Deserialize<'a>
         + Serialize
         + Send;
+    /// Type of
+    /// [`DatagramXfrm`](constellation_common::net::DatagramXfrm)s for
+    /// UDP sockets.
     type UDPConfig: Clone + Default + for<'a> Deserialize<'a> + Serialize + Send;
+    /// Type of errors that can occur creating application-layer
+    /// message authenticators.
     type MsgAuthCreateError: Debug + Display;
+    /// Type of message outboxes.
     type Msgs: 'static + Send;
+    /// Type of message receivers.
     type Recv: 'static + AuthNMsgRecv<Types::MsgPrin, Types::AuthNMsg> + Send;
+    /// Type of contexts.
     type Ctx: 'static + NSNameCachesCtx + Send;
+    /// Type of parameters for
+    /// [`Session`](UnicastClientComponentTypes::Session)s.
     type SessionParam;
+    /// Type of configuration objects for
+    /// [`Session`](UnicastClientComponentTypes::Session)s.
     type SessionConfig: for<'a> Deserialize<'a> + Serialize;
+    /// Type of cleanup objects for
+    /// [`Session`](UnicastClientComponentTypes::Session)s.
     type SessionCleanup: ClientSessionCleanup;
+    /// Type of errors that can occur creating
+    /// [`Session`](UnicastClientComponentTypes::Session)s.
     type SessionCreateError: Debug + Display;
+    /// Type of errors that can occur starting
+    /// [`Session`](UnicastClientComponentTypes::Session)s.
     type SessionStartError: Debug + Display;
+    /// Type of session objects that implement the application-level
+    /// functionality.
     type Session: UnicastClientSession<
             Self::Recv,
             Self::Msgs,
@@ -212,6 +302,7 @@ where
             CreateError = Self::SessionCreateError,
             StartError = Self::SessionStartError
         >;
+    /// Type trait for the unicast bus used to communicate with peers.
     type BusTypes: UnicastLargeObjBusTypes<
             Self::Ctx,
             MsgPrin = Types::MsgPrin,
@@ -287,6 +378,7 @@ where
         > + Send;
 }
 
+/// Standard implementation of [`UnicastClientComponentTypes`].
 pub struct SimpleUnicastClientComponentTypes<
     ClientTypes,
     BusTypes,
@@ -300,6 +392,7 @@ pub struct SimpleUnicastClientComponentTypes<
     ctx: PhantomData<Ctx>
 }
 
+/// Standard implementation of [`HashUnicastClientComponentTypes`].
 pub struct SimpleHashUnicastClientComponentTypes<
     ClientTypes,
     BusTypes,
@@ -313,6 +406,9 @@ pub struct SimpleHashUnicastClientComponentTypes<
     ctx: PhantomData<Ctx>
 }
 
+/// Standard embeddable component that communicates with peers using a
+/// [`UnicastLargeObjBus`] using
+/// [`XactBatch`](constellation_component_common::xact::XactBatch)es.
 pub struct UnicastClientComponent<ClientTypes, Types>
 where
     ClientTypes: 'static + ClientComponentTypes,
@@ -323,6 +419,9 @@ where
     notify: Notify
 }
 
+/// Standard embeddable component that communicates with peers using a
+/// [`UnicastLargeObjBus`] using
+/// [`XactHashBatch`](constellation_component_common::xact::XactHashBatch)es.
 pub struct HashUnicastClientComponent<ClientTypes, Types>
 where
     ClientTypes: 'static + HashClientComponentTypes,
@@ -333,6 +432,7 @@ where
     notify: Notify
 }
 
+/// Cleanup object for [`UnicastClientComponent`].
 pub struct UnicastClientComponentCleanup<ClientTypes, Types>
 where
     ClientTypes: ClientComponentTypes,
@@ -341,6 +441,7 @@ where
     session: Types::SessionCleanup
 }
 
+/// Cleanup object for [`HashUnicastClientComponent`].
 pub struct HashUnicastClientComponentCleanup<ClientTypes, Types>
 where
     ClientTypes: HashClientComponentTypes,
@@ -349,24 +450,53 @@ where
     session: Types::SessionCleanup
 }
 
+/// Creation parameters for [`UnicastClientComponent`] or
+/// [`HashUnicastClientComponent`].
 pub struct UnicastClientParam<Ctx, Param> {
     session_param: Param,
     ctx: Ctx
 }
 
+/// Errors that can occur creating a [`UnicastClientComponent`] or
+/// [`HashUnicastClientComponent`].
 #[derive(Debug)]
 pub enum UnicastClientComponentCreateError<Session> {
-    Session { err: Session },
-    IO { err: Error }
+    /// Error occurred creating the session.
+    Session {
+        /// The error that occurred creating the session.
+        err: Session
+    },
+    /// A low-level I/O error occurred.
+    IO {
+        /// The low-level I/O error that occurred.
+        err: Error
+    }
 }
 
+/// Errors that can occur starting a [`UnicastClientComponent`] or
+/// [`HashUnicastClientComponent`].
 #[derive(Debug)]
 pub enum UnicastClientComponentRunError<Session, Unicast, Start> {
-    Session { err: Session },
-    Unicast { err: Unicast },
-    Start { err: Start },
-    IO { err: Error },
-    SkippedIdx
+    /// Error occurred creating the session.
+    Session {
+        /// The error that occurred creating the session.
+        err: Session
+    },
+    /// Error occurred creating the unicast bus.
+    Unicast {
+        /// The error that occurred creating the unicast bus.
+        err: Unicast
+    },
+    /// Error occurred starting the session.
+    Start {
+        /// The error that occurred starting the session.
+        err: Start
+    },
+    /// A low-level I/O error occurred.
+    IO {
+        /// The low-level I/O error that occurred.
+        err: Error
+    }
 }
 
 impl<ClientTypes, BusTypes, Session, Ctx>
@@ -583,6 +713,13 @@ where
 }
 
 impl<Ctx, Param> UnicastClientParam<Ctx, Param> {
+    /// Create a `UnicastClientParam` from its components.
+    ///
+    /// # Parameters
+    ///
+    /// - `session_param`: The application-level parameter.
+    ///
+    /// - `ctx`: The context.
     #[inline]
     pub fn new(
         session_param: Param,
@@ -600,6 +737,18 @@ where
     ClientTypes: 'static + ClientComponentTypes,
     Types: 'static + UnicastClientComponentTypes<ClientTypes>
 {
+    /// Create a `UnicastClientComponent` from its configuration.
+    ///
+    /// # Parameters
+    ///
+    /// - `config`: The configuration object.
+    ///
+    /// - `param`: The creation parameter.
+    ///
+    /// # Return Value
+    ///
+    /// Returns the new `UnicastClientComponent`, and the [`Notify`]
+    /// for available messages.
     pub fn create(
         config: UnicastClientConfig<
             Types::SessionConfig,
@@ -635,6 +784,11 @@ where
         ))
     }
 
+    /// Start this `UnicastClientComponent`.
+    ///
+    /// # Parameters
+    ///
+    /// - `shutdown`: The [`ShutdownFlag`] used to signal shutdown.
     pub fn start(
         self,
         shutdown: ShutdownFlag
@@ -726,6 +880,18 @@ where
     ClientTypes: 'static + HashClientComponentTypes,
     Types: 'static + HashUnicastClientComponentTypes<ClientTypes>
 {
+    /// Create a `HashUnicastClientComponent` from its configuration.
+    ///
+    /// # Parameters
+    ///
+    /// - `config`: The configuration object.
+    ///
+    /// - `param`: The creation parameter.
+    ///
+    /// # Return Value
+    ///
+    /// Returns the new `HashUnicastClientComponent`, and the [`Notify`]
+    /// for available messages.
     pub fn create(
         config: UnicastClientConfig<
             Types::SessionConfig,
@@ -761,6 +927,11 @@ where
         ))
     }
 
+    /// Start this `HashUnicastClientComponent`.
+    ///
+    /// # Parameters
+    ///
+    /// - `shutdown`: The [`ShutdownFlag`] used to signal shutdown.
     pub fn start(
         self,
         shutdown: ShutdownFlag
@@ -852,6 +1023,7 @@ where
     ClientTypes: 'static + ClientComponentTypes,
     Types: 'static + UnicastClientComponentTypes<ClientTypes>
 {
+    /// Join the underlying threads.
     pub fn cleanup(self) {
         let UnicastClientComponentCleanup { unicast, session } = self;
 
@@ -865,6 +1037,7 @@ where
     ClientTypes: 'static + HashClientComponentTypes,
     Types: 'static + HashUnicastClientComponentTypes<ClientTypes>
 {
+    /// Join the underlying threads.
     pub fn cleanup(self) {
         let HashUnicastClientComponentCleanup { unicast, session } = self;
 
@@ -905,10 +1078,7 @@ where
             UnicastClientComponentRunError::Session { err } => err.fmt(f),
             UnicastClientComponentRunError::Unicast { err } => err.fmt(f),
             UnicastClientComponentRunError::Start { err } => err.fmt(f),
-            UnicastClientComponentRunError::IO { err } => write!(f, "{}", err),
-            UnicastClientComponentRunError::SkippedIdx => {
-                write!(f, "stream parties skipped an index")
-            }
+            UnicastClientComponentRunError::IO { err } => write!(f, "{}", err)
         }
     }
 }
