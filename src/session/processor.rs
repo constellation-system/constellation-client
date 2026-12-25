@@ -16,6 +16,29 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
+//! Abstraction for clients that function as a transaction processors.
+//!
+//! This module provides the [`Processor`] trait and standard
+//! implementations, making it easier to implement clients that
+//! function as transaction processors.  This is useful for
+//! implementing a "system service" type utility that serves as a
+//! transaction processor for a Constellation peer.
+//!
+//! The implementation uses a unicast bus to contact a single peer,
+//! then process transaction requests.
+//!
+//! # Standard Implementation
+//!
+//! Most users will implement [`Processor`], then use
+//! [`ProcessorSession`], which implements [`UnicastClientSession`].
+//!
+//! ## Standalone Implementation
+//!
+//! If the `standalone` option is provided, then [`StandaloneProcessor`]
+//! is generated, making it easy to implement a standalone
+//! command-line utility for implementations of the [`Processor`]
+//! trait.
+
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::fmt::Debug;
@@ -103,22 +126,54 @@ use crate::session::UnicastClientSession;
 #[cfg(feature = "standalone")]
 use crate::standalone::StandaloneCtx;
 
+/// Trait for clients that act as transaction processors.
 pub trait Processor<RoundID, Req, Eff, Res, Err>: Create
 where
     RoundID: Clone + From<u128> + Into<u128> {
+    /// The processor's transaction class name.
+    ///
+    /// This should have a form like `org.constellation.example`.
     const SERVICE_ID: &str;
+    /// The processor's human-readable transaction class name.
     const SERVICE_NAME: &str;
     #[cfg(feature = "standalone")]
+    /// The locations of configuration files.
     const CONFIG_FILES: &[&str];
     #[cfg(feature = "standalone")]
+    /// The location of the PID file.
     const DEFAULT_PIDFILE: &str;
 
+    /// Attempt to run a request that has not been committed.
+    ///
+    /// This is used for speculative execution of requests whose
+    /// effect constraints indicate they may be able to run without a
+    /// consensus round.
+    ///
+    /// Such transactions may not generate *any* effects; if they do,
+    /// the request will fail and be returned to the peer.
+    ///
+    /// # Parameters
+    ///
+    /// - `req`: The request to run.
+    ///
+    /// - `when`: The linearization point at which to run, if there is one.
     fn run_uncommitted(
         &mut self,
         req: Req,
         when: Option<XactLinPoint<RoundID>>
     ) -> Result<Res, ProcessorRunError<Err>>;
 
+    /// Run a request that has been committed.
+    ///
+    /// Such requests have been assigned a linearization point by
+    /// consensus and can therefore generate effects.  They are still
+    /// subject to effect constraints.
+    ///
+    /// # Parameters
+    ///
+    /// - `req`: The request to run.
+    ///
+    /// - `effects`: The effect constraints to which the
     fn run_committed(
         &mut self,
         req: Req,
@@ -126,6 +181,8 @@ where
     ) -> Result<Res, ProcessorRunError<Err>>;
 }
 
+/// Standard implementation of [`UnicastClientSession`] from an
+/// instance of [`Processor`].
 pub struct ProcessorSession<Types, Proc>
 where
     Proc: Processor<
@@ -140,7 +197,7 @@ where
     proc: PhantomData<Proc>
 }
 
-pub struct ProcessorNotifyState<RoundID, H, Res, Err>
+struct ProcessorNotifyState<RoundID, H, Res, Err>
 where
     RoundID: Clone + From<u128> + Into<u128>,
     H: HashID {
@@ -149,7 +206,7 @@ where
     when: Instant
 }
 
-pub struct ProcessorState<Types, Proc>
+struct ProcessorState<Types, Proc>
 where
     Proc: Processor<
             Types::RoundID,
@@ -175,6 +232,7 @@ where
     resubmit: Retry
 }
 
+/// Message outbox for [`ProcessorSession`].
 #[derive(Clone)]
 pub struct ProcessorSessionMsgs<Types, Proc>
 where
@@ -192,6 +250,7 @@ where
     first: bool
 }
 
+/// Message receiver for [`ProcessorSession`].
 #[derive(Clone)]
 pub struct ProcessorSessionRecv<Types, Proc>
 where
@@ -209,19 +268,12 @@ where
     when: XactLinPoint<Types::RoundID>
 }
 
-pub struct ProcessorParams {
-    resubmit: Retry
-}
-
+/// Cleanup object for [`ProcessorSession`].
+///
+/// This does not cointain any information, and does no cleanup.
 pub struct ProcessorSessionCleanup;
 
-pub type ProcessorCleanup<ClientTypes, Types> =
-    HashUnicastClientComponentCleanup<ClientTypes, Types>;
-
-pub enum ProcessorSessionError {
-    SkippedIdx
-}
-
+/// Errors that can occur running a transaction.
 pub enum ProcessorRunError<Err> {
     /// An error occurred during execution.
     Run(Err),
@@ -887,17 +939,20 @@ where
 }
 
 #[cfg(feature = "standalone")]
+/// Cleanup object for [`StandaloneProcessor`]
 pub struct StandaloneProcessorCreateCleanup {
     shutdown: ShutdownFlag,
     caches_join: JoinHandle<()>
 }
 
 #[cfg(feature = "standalone")]
+/// Create error cleanup object for [`StandaloneProcessor`]
 pub struct StandaloneProcessorCreateErrorCleanup {
     caches: Option<StandaloneProcessorCreateCleanup>
 }
 
 #[cfg(feature = "standalone")]
+/// Run cleanup object for [`StandaloneProcessor`]
 pub struct StandaloneProcessorRunCleanup<ClientTypes, Types>
 where
     ClientTypes: HashClientComponentTypes,
@@ -906,6 +961,11 @@ where
 }
 
 #[cfg(feature = "standalone")]
+/// Standalone implementation of [`ProcessorSession`].
+///
+/// This implements [`Standalone`] and [`StandaloneService`], permitting
+/// any implementation of the [`Processor`] trait to be easily turned
+/// into a standalone system service.
 pub struct StandaloneProcessor<ClientTypes, Types, Proc>
 where
     ClientTypes: 'static + HashClientComponentTypes,
@@ -929,6 +989,11 @@ where
 }
 
 #[cfg(feature = "standalone")]
+/// Type alias for [`StandaloneProcessor`] that uses
+/// [`SimpleHashUnicastClientComponentTypes`].
+///
+/// This further simplifies implementations of system service wrappers
+/// for [`Processor`] instances.
 pub type SimpleStandaloneProcessor<ClientTypes, BusTypes, Proc> =
     StandaloneProcessor<
         ClientTypes,
