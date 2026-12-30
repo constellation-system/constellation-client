@@ -45,7 +45,7 @@
 use std::fmt::Debug;
 use std::fmt::Display;
 
-use constellation_common::sync::Notify;
+use constellation_common::notify::Notify;
 use constellation_streams::multicast::MulticastStreamIdx;
 
 pub mod oneshot;

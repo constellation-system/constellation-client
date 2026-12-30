@@ -20,12 +20,14 @@
 
 use constellation_channels::resolve::cache::NSNameCachesCtx;
 use constellation_channels::resolve::cache::ThreadedNSNameCaches;
+use constellation_channels::channels::UnsafeModeCtx;
 
 /// A context for standalone implementations.
 ///
 /// This implements [`NSNameCachesCtx`].
 pub struct StandaloneCtx {
-    caches: ThreadedNSNameCaches
+    caches: ThreadedNSNameCaches,
+    unsafe_mode: bool
 }
 
 impl StandaloneCtx {
@@ -34,9 +36,17 @@ impl StandaloneCtx {
     /// # Parameters
     ///
     /// - `caches`: The [`ThreadedNSNameCaches`] to use.
+    ///
+    /// - `unsafe_mode`: Whether to run in unsafe mode.
     #[inline]
-    pub fn new(caches: ThreadedNSNameCaches) -> StandaloneCtx {
-        StandaloneCtx { caches: caches }
+    pub fn new(
+        caches: ThreadedNSNameCaches,
+        unsafe_mode: bool
+    ) -> StandaloneCtx {
+        StandaloneCtx {
+            caches: caches,
+            unsafe_mode: unsafe_mode
+        }
     }
 }
 
@@ -47,5 +57,12 @@ impl NSNameCachesCtx for StandaloneCtx {
     #[inline]
     fn name_caches(&mut self) -> &mut Self::NameCaches {
         &mut self.caches
+    }
+}
+
+impl UnsafeModeCtx for StandaloneCtx {
+    #[inline]
+    fn unsafe_mode(&self) -> bool {
+        self.unsafe_mode
     }
 }

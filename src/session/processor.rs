@@ -65,10 +65,10 @@ use constellation_common::error::MutexPoison;
 use constellation_common::error::ScopedError;
 use constellation_common::error::WithMutexPoison;
 use constellation_common::hashid::HashID;
+use constellation_common::notify::Notify;
 use constellation_common::retry::Retry;
 #[cfg(feature = "standalone")]
 use constellation_common::shutdown::ShutdownFlag;
-use constellation_common::sync::Notify;
 #[cfg(feature = "standalone")]
 use constellation_common::version::FullVersion;
 use constellation_common::version::Version;
@@ -245,7 +245,7 @@ where
         >,
     Types: HashClientComponentTypes {
     state: Arc<ProcessorState<Types, Proc>>,
-    // XXX this is a hack; eventually, we'll send a registration
+    // ISSUE 8: This is a hack; eventually, we'll send a registration
     // message of some kind.
     first: bool
 }
@@ -1090,6 +1090,7 @@ where
     fn create(
         _args: ArgMatches,
         config: Self::Config,
+        unsafe_mode: bool,
         shutdown: &ShutdownFlag
     ) -> Result<(Self, Self::CreateCleanup), Self::CreateErrorCleanup> {
         let (name_caches_config, client_config) = config.take();
@@ -1102,7 +1103,7 @@ where
 
                     StandaloneProcessorCreateErrorCleanup { caches: None }
                 })?;
-        let ctx = StandaloneCtx::new(caches);
+        let ctx = StandaloneCtx::new(caches, unsafe_mode);
         let cleanup = StandaloneProcessorCreateCleanup {
             shutdown: shutdown.clone(),
             caches_join: caches_join

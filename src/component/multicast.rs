@@ -43,10 +43,11 @@ use std::io::Error;
 use std::marker::PhantomData;
 
 use constellation_auth::authn::AuthNMsgRecv;
+use constellation_channels::channels::UnsafeModeCtx;
 use constellation_channels::resolve::cache::NSNameCachesCtx;
 use constellation_common::error::MutexPoison;
 use constellation_common::shutdown::ShutdownFlag;
-use constellation_common::sync::Notify;
+use constellation_common::notify::Notify;
 use constellation_component_common::bus::multicast::MulticastLargeObjBus;
 use constellation_component_common::bus::multicast::MulticastLargeObjBusCreateError;
 use constellation_component_common::bus::multicast::MulticastLargeObjBusStarter;
@@ -131,7 +132,7 @@ where
     /// Type of message receivers.
     type Recv: 'static + AuthNMsgRecv<Types::MsgPrin, Types::AuthNMsg> + Send;
     /// Type of contexts.
-    type Ctx: 'static + NSNameCachesCtx + Send;
+    type Ctx: 'static + NSNameCachesCtx + UnsafeModeCtx + Send;
     /// Type of parameters for
     /// [`Session`](MulticastClientComponentTypes::Session)s.
     type SessionParam;
@@ -297,7 +298,7 @@ where
     /// Type of message receivers.
     type Recv: 'static + AuthNMsgRecv<Types::MsgPrin, Types::AuthNMsg> + Send;
     /// Type of contexts.
-    type Ctx: 'static + NSNameCachesCtx + Send;
+    type Ctx: 'static + NSNameCachesCtx + UnsafeModeCtx + Send;
     /// Type of parameters for
     /// [`Session`](MulticastClientComponentTypes::Session)s.
     type SessionParam;
@@ -591,7 +592,7 @@ where
             BusTypes::Msgs
         >,
     Session::Config: for<'a> Deserialize<'a> + Serialize,
-    Ctx: 'static + NSNameCachesCtx + Send
+    Ctx: 'static + NSNameCachesCtx + UnsafeModeCtx + Send
 {
     type BusTypes = BusTypes;
     type Ctx = Ctx;
@@ -727,7 +728,7 @@ where
             BusTypes::Msgs
         >,
     Session::Config: for<'a> Deserialize<'a> + Serialize,
-    Ctx: 'static + NSNameCachesCtx + Send
+    Ctx: 'static + NSNameCachesCtx + UnsafeModeCtx + Send
 {
     type BusTypes = BusTypes;
     type Ctx = Ctx;

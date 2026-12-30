@@ -64,11 +64,11 @@ use constellation_common::error::ErrorScope;
 #[cfg(feature = "standalone")]
 use constellation_common::error::MutexPoison;
 use constellation_common::error::ScopedError;
+use constellation_common::notify::Notify;
 use constellation_common::retry::Retry;
 use constellation_common::retry::RetryResult;
 #[cfg(feature = "standalone")]
 use constellation_common::shutdown::ShutdownFlag;
-use constellation_common::sync::Notify;
 #[cfg(feature = "standalone")]
 use constellation_common::version::FullVersion;
 use constellation_common::version::Version;
@@ -695,6 +695,7 @@ where
     fn create(
         args: ArgMatches,
         config: Self::Config,
+        unsafe_mode: bool,
         shutdown: &ShutdownFlag
     ) -> Result<(Self, Self::CreateCleanup), Self::CreateErrorCleanup> {
         let (name_caches_config, client_config) = config.take();
@@ -707,7 +708,7 @@ where
 
                     StandaloneOneShotCreateErrorCleanup { caches: None }
                 })?;
-        let ctx = StandaloneCtx::new(caches);
+        let ctx = StandaloneCtx::new(caches, unsafe_mode);
         let cleanup = StandaloneOneShotCreateCleanup {
             shutdown: shutdown.clone(),
             caches_join: caches_join
