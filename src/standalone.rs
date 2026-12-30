@@ -18,9 +18,9 @@
 
 //! Support for standalone client implementations.
 
+use constellation_channels::channels::UnsafeModeCtx;
 use constellation_channels::resolve::cache::NSNameCachesCtx;
 use constellation_channels::resolve::cache::ThreadedNSNameCaches;
-use constellation_channels::channels::UnsafeModeCtx;
 
 /// A context for standalone implementations.
 ///
